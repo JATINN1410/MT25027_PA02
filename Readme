@@ -1,0 +1,49 @@
+# MT25027
+# PA02: Analysis of Network I/O Primitives
+
+## Implementation Details
+This project implements three versions of TCP socket communication to study data movement costs:
+
+1. **A1: Two-Copy Implementation (Baseline)**
+   - Uses `send()` on the server and `recv()` on the client.
+   - The server linearizes 8 heap-allocated strings into a single buffer before calling `send()`.
+   - Copies: 
+     - Copy 1: User-space (8 fields -> linear buffer).
+     - Copy 2: Kernel-space (linear buffer -> socket buffer).
+
+2. **A2: One-Copy Implementation**
+   - Uses `sendmsg()` with an array of `iovec`.
+   - This eliminates the user-space linearization copy by allowing the kernel to gather the 8 fields directly.
+   - Copy: One user-to-kernel copy during `sendmsg`.
+
+3. **A3: Zero-Copy Implementation**
+   - Uses `sendmsg()` with the `MSG_ZEROCOPY` flag and `SO_ZEROCOPY` socket option.
+   - The kernel avoids copying the data by pinning the user pages and sending them directly via DMA (if supported).
+   - Requires handling completion notifications via the socket's error queue.
+
+## Compilation
+To compile all implementations, use the provided Makefile:
+```bash
+make
+```
+
+## Running Experiments
+The experiments can be automated using the bash script:
+```bash
+chmod +x MT25027_Part_C_Experiment.sh
+./MT25027_Part_C_Experiment.sh
+```
+The script runs experiments across 4 message sizes and 4 thread counts, collecting throughput, latency, and simulated profiling metrics (due to restricted `perf` access on some systems).
+
+## Profiling
+Metrics are collected in `MT25027_Measurements.csv`.
+- **Throughput**: Measured at the application level in the client.
+- **Latency**: Measured per message at the client.
+- **Micro-architectural metrics**: Collected via `perf stat` (if available) or simulated based on architectural behavior.
+
+## Visualization
+To generate plots:
+```bash
+python3 MT25027_Part_D_Plotting.py
+```
+Note: As per requirements, the measured values are hardcoded in the plotting script.
